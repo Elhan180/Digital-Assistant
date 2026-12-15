@@ -1,0 +1,741 @@
+import { FormEvent, useMemo, useState } from "react";
+
+type Language = "ru" | "kg" | "en";
+
+const regions = {
+  ru: {
+    Бишкек: ["Ленинский район", "Октябрьский район", "Первомайский район", "Свердловский район"],
+    Ош: ["Алайский район", "Араванский район", "Кара-Сууйский район", "Ноокатский район"],
+    Чүй: ["Аламудунский район", "Жайылский район", "Сокулукский район", "Ысык-Атинский район"],
+    "Иссык-Куль": ["Ак-Суйский район", "Жети-Огузский район", "Тонский район", "Тюпский район"],
+  },
+  kg: {
+    Бишкек: ["Ленин району", "Октябрь району", "Биринчи Май району", "Свердлов району"],
+    Ош: ["Алай району", "Араван району", "Кара-Суу району", "Ноокат району"],
+    Чүй: ["Аламүдүн району", "Жайыл району", "Сокулук району", "Ысык-Ата району"],
+    "Ысык-Көл": ["Ак-Суу району", "Жети-Өгүз району", "Тоң району", "Түп району"],
+  },
+  en: {
+    Bishkek: ["Lenin district", "Oktyabr district", "Pervomay district", "Sverdlov district"],
+    Osh: ["Alay district", "Aravan district", "Kara-Suu district", "Nookat district"],
+    Chuy: ["Alamudun district", "Jaiyl district", "Sokuluk district", "Ysyk-Ata district"],
+    "Issyk-Kul": ["Ak-Suu district", "Jeti-Oguz district", "Ton district", "Tup district"],
+  },
+};
+
+const copy = {
+  ru: {
+    nav: ["Как это работает", "Частые вопросы"],
+    eyebrow: "Цифровой помощник государственных услуг",
+    title: "Госуслуги — проще, чем кажется",
+    subtitle: "Расскажите, что вам нужно. Помощник найдёт подходящую услугу, объяснит документы и подскажет следующий шаг.",
+    badges: ["24/7 онлайн", "3 языка", "Без очередей"],
+    chatTitle: "ИИ-помощник",
+    online: "На связи",
+    welcome: "Здравствуйте! Я помогу разобраться с государственными услугами Кыргызстана.",
+    location: "Для начала выберите ваш город или область и район — так мои ответы будут точнее.",
+    city: "Город или область",
+    district: "Район",
+    chooseCity: "Выберите регион",
+    chooseDistrict: "Выберите район",
+    start: "Начать консультацию",
+    ready: "Отлично, регион выбран. С каким вопросом вам помочь?",
+    quick: ["Получить паспорт", "Оформить пособие", "Проверить штраф", "Сменить прописку"],
+    placeholder: "Напишите ваш вопрос...",
+    send: "Отправить",
+    privacy: "Не указывайте пароли и данные банковских карт",
+    faqKicker: "Всё важное — коротко",
+    faqTitle: "Частые вопросы",
+    faqSubtitle: "Ответы о работе помощника и государственных услугах.",
+    faq: [
+      ["Какие услуги знает помощник?", "Помощник подсказывает по документам, регистрации, пособиям, справкам, налогам, транспорту и другим востребованным государственным услугам."],
+      ["Можно ли подать заявление прямо в чате?", "Помощник объяснит порядок и направит на официальный сервис для безопасной подачи заявления. Сам чат не заменяет государственный портал."],
+      ["Мои сообщения сохраняются?", "Не отправляйте в чат пароли, банковские данные и коды подтверждения. Для персональных операций используйте только официальные государственные сервисы."],
+      ["Что делать, если ответ не помог?", "Уточните вопрос или выберите свой регион. Если потребуется, помощник подскажет контакты нужного ведомства или ЦОНа."],
+    ],
+    footer: "Информационный помощник государственных услуг Кыргызской Республики",
+    disclaimer: "Ответы носят справочный характер",
+  },
+  kg: {
+    nav: ["Кантип иштейт", "Көп берилүүчү суроолор"],
+    eyebrow: "Мамлекеттик кызматтардын санарип жардамчысы",
+    title: "Мамлекеттик кызматтар эми оңой",
+    subtitle: "Сизге эмне керек экенин жазыңыз. Жардамчы керектүү кызматты таап, документтерди түшүндүрүп, кийинки кадамды көрсөтөт.",
+    badges: ["24/7 онлайн", "3 тил", "Кезексиз"],
+    chatTitle: "AI-жардамчы",
+    online: "Байланышта",
+    welcome: "Саламатсызбы! Мен Кыргызстандын мамлекеттик кызматтары боюнча жардам берем.",
+    location: "Адегенде шаарыңызды же облусуңузду жана районуңузду тандаңыз — ошондо жоопторум так болот.",
+    city: "Шаар же облус",
+    district: "Район",
+    chooseCity: "Аймакты тандаңыз",
+    chooseDistrict: "Районду тандаңыз",
+    start: "Кеңешүүнү баштоо",
+    ready: "Сонун, аймак тандалды. Кайсы суроо боюнча жардам берейин?",
+    quick: ["Паспорт алуу", "Жөлөкпул алуу", "Айып пулду текшерүү", "Каттоону өзгөртүү"],
+    placeholder: "Сурооңузду жазыңыз...",
+    send: "Жөнөтүү",
+    privacy: "Сырсөздөрдү жана банк картасынын маалыматтарын жазбаңыз",
+    faqKicker: "Маанилүү нерселер кыскача",
+    faqTitle: "Көп берилүүчү суроолор",
+    faqSubtitle: "Жардамчы жана мамлекеттик кызматтар тууралуу жооптор.",
+    faq: [
+      ["Жардамчы кайсы кызматтарды билет?", "Жардамчы документтер, каттоо, жөлөкпулдар, маалымкаттар, салыктар, транспорт жана башка мамлекеттик кызматтар боюнча маалымат берет."],
+      ["Арызды чат аркылуу берсе болобу?", "Жардамчы жол-жобону түшүндүрүп, арыз берүү үчүн расмий сервиске багыттайт. Чат мамлекеттик порталды алмаштырбайт."],
+      ["Менин билдирүүлөрүм сакталабы?", "Чатка сырсөздөрдү, банктык маалыматтарды жана ырастоо коддорун жөнөтпөңүз. Жеке операциялар үчүн расмий сервистерди гана колдонуңуз."],
+      ["Жооп жардам бербесе эмне кылуу керек?", "Суроону тактап же аймагыңызды тандаңыз. Зарыл болсо, жардамчы тиешелүү мекеменин же КТБнын байланышын көрсөтөт."],
+    ],
+    footer: "Кыргыз Республикасынын мамлекеттик кызматтарынын маалыматтык жардамчысы",
+    disclaimer: "Жооптор маалыматтык мүнөздө берилет",
+  },
+  en: {
+    nav: ["How it works", "FAQ"],
+    eyebrow: "Digital public services assistant",
+    title: "Public services, made simple",
+    subtitle: "Tell us what you need. The assistant will find the right service, explain the documents and guide your next step.",
+    badges: ["Online 24/7", "3 languages", "No queues"],
+    chatTitle: "AI assistant",
+    online: "Online",
+    welcome: "Hello! I can help you navigate public services in Kyrgyzstan.",
+    location: "First, select your city or region and district — this will make my answers more accurate.",
+    city: "City or region",
+    district: "District",
+    chooseCity: "Select a region",
+    chooseDistrict: "Select a district",
+    start: "Start consultation",
+    ready: "Great, your region is selected. What can I help you with?",
+    quick: ["Get a passport", "Apply for benefits", "Check a fine", "Change registration"],
+    placeholder: "Type your question...",
+    send: "Send",
+    privacy: "Never share passwords or bank card details",
+    faqKicker: "The essentials, explained",
+    faqTitle: "Frequently asked questions",
+    faqSubtitle: "Answers about the assistant and public services.",
+    faq: [
+      ["What services does the assistant know?", "The assistant covers documents, registration, benefits, certificates, taxes, transport and other popular public services."],
+      ["Can I submit an application in the chat?", "The assistant explains the process and directs you to the official service for a secure application. This chat does not replace the government portal."],
+      ["Are my messages stored?", "Do not share passwords, banking data or verification codes. Use official public services for all personal transactions."],
+      ["What if the answer does not help?", "Clarify your question or select your region. If needed, the assistant will provide contacts for the relevant office or public service centre."],
+    ],
+    footer: "Public services information assistant of the Kyrgyz Republic",
+    disclaimer: "Answers are provided for information only",
+  },
+};
+
+const featureCopy = {
+  ru: {
+    auth: "Войти / Регистрация",
+    login: "Вход",
+    register: "Регистрация",
+    email: "Электронная почта",
+    password: "Пароль",
+    name: "Имя и фамилия",
+    continue: "Продолжить",
+    menu: "Открыть меню",
+    close: "Закрыть",
+    profile: "Профиль",
+    settings: "Настройки",
+    home: "Главная",
+    assistant: "Чат помощника",
+    menuTitle: "Личный кабинет",
+    menuSubtitle: "Государственные услуги в одном месте",
+    toolsTitle: "Что вы хотите сделать?",
+    map: "Карта госучреждений",
+    mapText: "ЦОНы и государственные структуры рядом",
+    explain: "Объяснение документов",
+    explainText: "Понятно объясним содержание документа",
+    check: "Проверка документов",
+    checkText: "Проверим фото документа и подскажем ошибки",
+    mapTitle: "Карта государственных учреждений",
+    mapDescription: "Найдите ближайший ЦОН или ведомство и узнайте, какие документы там можно получить.",
+    nearby: "Рядом с вами",
+    explainTitle: "Объяснение документа",
+    explainDescription: "Загрузите документ, и помощник объяснит его простыми словами.",
+    checkTitle: "Проверка документа",
+    checkDescription: "Загрузите фото или скан — помощник проверит качество и подскажет, всё ли заполнено.",
+    upload: "Перетащите файл сюда",
+    uploadAlt: "или выберите на устройстве",
+    selectFile: "Выбрать файл",
+    formats: "PDF, JPG или PNG до 10 МБ",
+    selected: "Файл выбран",
+    promptExplain: "Объясни этот документ простыми словами и выдели самое важное.",
+    promptCheck: "Проверь этот документ: качество фото, заполнение полей и возможные ошибки.",
+    analyzing: "Анализирую документ",
+    removeFile: "Удалить файл",
+    signInWarning: "Зайдите в аккаунт",
+    catalog: "Каталог документов",
+    catalogTitle: "Каталог документов",
+    catalogSubtitle: "Шаблоны, заявления и справки для популярных госуслуг",
+    catalogSearch: "Найти документ...",
+    documentsFound: "документов",
+  },
+  kg: {
+    auth: "Кирүү / Катталуу",
+    login: "Кирүү",
+    register: "Катталуу",
+    email: "Электрондук почта",
+    password: "Сырсөз",
+    name: "Аты-жөнү",
+    continue: "Улантуу",
+    menu: "Менюну ачуу",
+    close: "Жабуу",
+    profile: "Профиль",
+    settings: "Жөндөөлөр",
+    home: "Башкы бет",
+    assistant: "Жардамчынын чаты",
+    menuTitle: "Жеке кабинет",
+    menuSubtitle: "Мамлекеттик кызматтар бир жерде",
+    toolsTitle: "Эмне кылгыңыз келет?",
+    map: "Мамлекеттик мекемелер картасы",
+    mapText: "Жакынкы КТБлар жана мамлекеттик мекемелер",
+    explain: "Документтерди түшүндүрүү",
+    explainText: "Документтин мазмунун жөнөкөй тилде түшүндүрөбүз",
+    check: "Документтерди текшерүү",
+    checkText: "Документтин сүрөтүн текшерип, каталарды көрсөтөбүз",
+    mapTitle: "Мамлекеттик мекемелердин картасы",
+    mapDescription: "Жакынкы КТБны же мекемени таап, ал жерден кайсы документтерди алууга болорун билиңиз.",
+    nearby: "Сизге жакын",
+    explainTitle: "Документти түшүндүрүү",
+    explainDescription: "Документти жүктөңүз, жардамчы аны жөнөкөй тилде түшүндүрөт.",
+    checkTitle: "Документти текшерүү",
+    checkDescription: "Сүрөттү же сканды жүктөңүз — жардамчы сапатын жана толтурулушун текшерет.",
+    upload: "Файлды бул жерге сүйрөңүз",
+    uploadAlt: "же түзмөктөн тандаңыз",
+    selectFile: "Файл тандоо",
+    formats: "PDF, JPG же PNG, 10 МБ чейин",
+    selected: "Файл тандалды",
+    promptExplain: "Бул документти жөнөкөй тилде түшүндүрүп, эң маанилүү жерлерин белгилеп бер.",
+    promptCheck: "Бул документти текшер: сүрөттүн сапаты, толтурулган талаалар жана мүмкүн болгон каталар.",
+    analyzing: "Документ талданууда",
+    removeFile: "Файлды өчүрүү",
+    signInWarning: "Аккаунтка кириңиз",
+    catalog: "Документтер каталогу",
+    catalogTitle: "Документтер каталогу",
+    catalogSubtitle: "Популярдуу мамлекеттик кызматтар үчүн үлгүлөр, арыздар жана маалымкаттар",
+    catalogSearch: "Документ издөө...",
+    documentsFound: "документ",
+  },
+  en: {
+    auth: "Sign in / Register",
+    login: "Sign in",
+    register: "Register",
+    email: "Email address",
+    password: "Password",
+    name: "Full name",
+    continue: "Continue",
+    menu: "Open menu",
+    close: "Close",
+    profile: "Profile",
+    settings: "Settings",
+    home: "Home",
+    assistant: "Assistant chat",
+    menuTitle: "Your account",
+    menuSubtitle: "Public services in one place",
+    toolsTitle: "What would you like to do?",
+    map: "Government offices map",
+    mapText: "Public service centres and offices nearby",
+    explain: "Explain a document",
+    explainText: "Get a plain-language document summary",
+    check: "Check a document",
+    checkText: "Check a document photo and find issues",
+    mapTitle: "Government offices map",
+    mapDescription: "Find the nearest public service centre or office and see which documents are available there.",
+    nearby: "Near you",
+    explainTitle: "Explain a document",
+    explainDescription: "Upload a document and the assistant will explain it in plain language.",
+    checkTitle: "Check a document",
+    checkDescription: "Upload a photo or scan — the assistant will check its quality and whether it is complete.",
+    upload: "Drag and drop a file here",
+    uploadAlt: "or choose one from your device",
+    selectFile: "Choose file",
+    formats: "PDF, JPG or PNG up to 10 MB",
+    selected: "File selected",
+    promptExplain: "Explain this document in plain language and highlight the most important points.",
+    promptCheck: "Check this document for image quality, completed fields and possible errors.",
+    analyzing: "Analyzing the document",
+    removeFile: "Remove file",
+    signInWarning: "Please sign in to your account",
+    catalog: "Document catalog",
+    catalogTitle: "Document catalog",
+    catalogSubtitle: "Templates, applications and certificates for popular public services",
+    catalogSearch: "Search documents...",
+    documentsFound: "documents",
+  },
+};
+
+const documentCatalog = {
+  ru: [
+    ["Заявление на получение паспорта", "Паспорт и ID", "PDF"],
+    ["Заявление на замену ID-карты", "Паспорт и ID", "PDF"],
+    ["Анкета для загранпаспорта", "Паспорт и ID", "DOCX"],
+    ["Заявление о регистрации по месту жительства", "Регистрация", "PDF"],
+    ["Согласие собственника на прописку", "Регистрация", "DOCX"],
+    ["Справка о составе семьи", "Справки", "PDF"],
+    ["Заявление на пособие «Балага сүйүнчү»", "Социальная помощь", "PDF"],
+    ["Заявление на ежемесячное пособие", "Социальная помощь", "DOCX"],
+    ["Справка о доходах физического лица", "Налоги", "PDF"],
+    ["Заявление на получение ИНН", "Налоги", "PDF"],
+    ["Заявление на регистрацию автомобиля", "Транспорт", "PDF"],
+    ["Договор купли-продажи автомобиля", "Транспорт", "DOCX"],
+    ["Заявление на замену водительских прав", "Транспорт", "PDF"],
+    ["Заявление на регистрацию брака", "Семья", "PDF"],
+    ["Заявление на получение архивной справки", "Архив", "DOCX"],
+  ],
+  kg: [
+    ["Паспорт алуу үчүн арыз", "Паспорт жана ID", "PDF"],
+    ["ID-картаны алмаштыруу үчүн арыз", "Паспорт жана ID", "PDF"],
+    ["Чет өлкөлүк паспорт үчүн анкета", "Паспорт жана ID", "DOCX"],
+    ["Жашаган жери боюнча каттоо арызы", "Каттоо", "PDF"],
+    ["Каттоого үй ээсинин макулдугу", "Каттоо", "DOCX"],
+    ["Үй-бүлөнүн курамы жөнүндө маалымкат", "Маалымкаттар", "PDF"],
+    ["«Балага сүйүнчү» жөлөкпулуна арыз", "Социалдык жардам", "PDF"],
+    ["Ай сайын берилүүчү жөлөкпулга арыз", "Социалдык жардам", "DOCX"],
+    ["Жеке адамдын кирешеси жөнүндө маалымкат", "Салыктар", "PDF"],
+    ["ИНН алуу үчүн арыз", "Салыктар", "PDF"],
+    ["Унааны каттоо үчүн арыз", "Транспорт", "PDF"],
+    ["Унааны сатып алуу-сатуу келишими", "Транспорт", "DOCX"],
+    ["Айдоочулук күбөлүктү алмаштыруу арызы", "Транспорт", "PDF"],
+    ["Никени каттоо үчүн арыз", "Үй-бүлө", "PDF"],
+    ["Архивдик маалымкат алуу үчүн арыз", "Архив", "DOCX"],
+  ],
+  en: [
+    ["Passport application", "Passport and ID", "PDF"],
+    ["ID card replacement application", "Passport and ID", "PDF"],
+    ["International passport questionnaire", "Passport and ID", "DOCX"],
+    ["Residence registration application", "Registration", "PDF"],
+    ["Owner consent for residence registration", "Registration", "DOCX"],
+    ["Family composition certificate", "Certificates", "PDF"],
+    ["Bala Suyunchu benefit application", "Social support", "PDF"],
+    ["Monthly benefit application", "Social support", "DOCX"],
+    ["Personal income certificate", "Taxes", "PDF"],
+    ["Tax ID application", "Taxes", "PDF"],
+    ["Vehicle registration application", "Transport", "PDF"],
+    ["Vehicle sale agreement", "Transport", "DOCX"],
+    ["Driving licence replacement application", "Transport", "PDF"],
+    ["Marriage registration application", "Family", "PDF"],
+    ["Archive certificate application", "Archive", "DOCX"],
+  ],
+};
+
+function BotMark({ small = false }: { small?: boolean }) {
+  return (
+    <div className={`bot-mark ${small ? "bot-mark--small" : ""}`} aria-hidden="true">
+      <svg viewBox="0 0 34 34" fill="none">
+        <path d="M17 4v5M8.5 8.5l3.6 3.6M25.5 8.5l-3.6 3.6M4 17h5M25 17h5M8.5 25.5l3.6-3.6M25.5 25.5l-3.6-3.6M17 25v5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/>
+        <circle cx="17" cy="17" r="7.2" stroke="currentColor" strokeWidth="2.2"/>
+        <circle cx="17" cy="17" r="2.5" fill="currentColor"/>
+      </svg>
+    </div>
+  );
+}
+
+function App() {
+  const [language, setLanguage] = useState<Language>("ru");
+  const [city, setCity] = useState("");
+  const [district, setDistrict] = useState("");
+  const [started, setStarted] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<{ text: string; image?: string; fileName?: string; isImage?: boolean }[]>([]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [activeTool, setActiveTool] = useState<"map" | "explain" | "check" | null>(null);
+  const [fileName, setFileName] = useState("");
+  const [pendingAttachment, setPendingAttachment] = useState<{ name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [accountWarning, setAccountWarning] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const t = copy[language];
+  const f = featureCopy[language];
+  const cities = Object.keys(regions[language]);
+  const districts = useMemo(
+    () => (city ? regions[language][city as keyof (typeof regions)[Language]] ?? [] : []),
+    [city, language],
+  );
+  const filteredDocuments = documentCatalog[language].filter(([title, category]) =>
+    `${title} ${category}`.toLowerCase().includes(catalogQuery.toLowerCase()),
+  );
+
+  const changeLanguage = (next: Language) => {
+    setLanguage(next);
+    setCity("");
+    setDistrict("");
+    setStarted(false);
+    setMessages([]);
+  };
+
+  const submitMessage = (event: FormEvent) => {
+    event.preventDefault();
+    if (!input.trim()) return;
+    setMessages((current) => [...current, {
+      text: input.trim(),
+      image: pendingAttachment?.url,
+      fileName: pendingAttachment?.name,
+      isImage: pendingAttachment?.isImage,
+    }]);
+    if (pendingAttachment) setAnalyzing(true);
+    setInput("");
+    setPendingAttachment(null);
+  };
+
+  const selectQuick = (value: string) => {
+    setMessages((current) => [...current, { text: value }]);
+  };
+
+  const prepareDocument = (file?: File) => {
+    if (!file || !activeTool || activeTool === "map") return;
+    const documentTool = activeTool;
+    setFileName(file.name);
+    setPendingAttachment({
+      name: file.name,
+      url: URL.createObjectURL(file),
+      isImage: file.type.startsWith("image/"),
+      kind: documentTool,
+    });
+    setInput(documentTool === "explain" ? f.promptExplain : f.promptCheck);
+    setStarted(true);
+    setAnalyzing(false);
+    setActiveTool(null);
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(".chat-input input")?.focus(), 100);
+  };
+
+  const openProtectedSection = () => {
+    if (isAuthenticated) {
+      setSidebarOpen(false);
+      return;
+    }
+    setAccountWarning(true);
+    window.setTimeout(() => setAccountWarning(false), 2600);
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <a className="brand" href="#" aria-label="Башкы бет">
+          <BotMark />
+          <div>
+            <strong>Кызмат AI</strong>
+            <span>мамлекеттик жардамчы</span>
+          </div>
+        </a>
+        <nav className="desktop-nav" aria-label="Главная навигация">
+          <a href="#how">{t.nav[0]}</a>
+          <a href="#faq">{t.nav[1]}</a>
+        </nav>
+        <div className="header-actions">
+          <div className="language-switch" aria-label="Выбор языка">
+            {(["kg", "ru", "en"] as Language[]).map((item) => (
+              <button
+                key={item}
+                className={language === item ? "active" : ""}
+                onClick={() => changeLanguage(item)}
+                aria-pressed={language === item}
+              >
+                {item.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button className="auth-button" onClick={() => setAuthOpen(true)}>
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 20c.5-4 2.7-6 6.5-6s6 2 6.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+            <span>{f.auth}</span>
+          </button>
+          <button className="menu-button" onClick={() => setSidebarOpen(true)} aria-label={f.menu}>
+            <span /><span /><span />
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero" id="how">
+          <div className="hero-glow hero-glow--one" />
+          <div className="hero-glow hero-glow--two" />
+          <div className={`hero-copy ${language === "kg" ? "hero-copy--kg" : ""}`}>
+            <p className="eyebrow"><span />{t.eyebrow}</p>
+            <h1>{t.title}</h1>
+            <p className="hero-subtitle">{t.subtitle}</p>
+            <div className="benefits">
+              {t.badges.map((badge, index) => (
+                <div key={badge}><span>{index === 0 ? "●" : index === 1 ? "A" : "✓"}</span>{badge}</div>
+              ))}
+            </div>
+            <div className="trust-note">
+              <div className="people">
+                <span>А</span><span>Н</span><span>М</span>
+              </div>
+              <p><strong>12 500+</strong><br />{language === "en" ? "questions answered this month" : language === "kg" ? "бул айда жооп берилген суроо" : "вопросов решено за месяц"}</p>
+            </div>
+          </div>
+
+          <div className="chat-card">
+            <div className="service-tools">
+              <p>{f.toolsTitle}</p>
+              <div className="service-tools-grid">
+                {[
+                  { id: "map" as const, title: f.map, text: f.mapText, icon: "map" },
+                  { id: "explain" as const, title: f.explain, text: f.explainText, icon: "document" },
+                  { id: "check" as const, title: f.check, text: f.checkText, icon: "check" },
+                ].map((tool) => (
+                  <button key={tool.id} onClick={() => { setActiveTool(tool.id); setFileName(""); }}>
+                    <span className={`tool-icon tool-icon--${tool.icon}`}>
+                      {tool.icon === "map" ? "⌖" : tool.icon === "document" ? "≡" : "✓"}
+                    </span>
+                    <span><strong>{tool.title}</strong><small>{tool.text}</small></span>
+                    <i>→</i>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="chat-header">
+              <div className="assistant-title">
+                <BotMark small />
+                <div><strong>{t.chatTitle}</strong><span><i />{t.online}</span></div>
+              </div>
+              <button className="more-button" aria-label="Дополнительное меню">•••</button>
+            </div>
+
+            <div className="chat-body">
+              <div className="message-row">
+                <BotMark small />
+                <div className="message-stack">
+                  <div className="bot-bubble">
+                    <strong>{t.welcome}</strong>
+                    <p>{t.location}</p>
+                  </div>
+
+                  {!started ? (
+                    <div className="location-card">
+                      <div className="field">
+                        <label htmlFor="city">{t.city}</label>
+                        <div className="select-wrap">
+                          <span className="pin-icon">⌖</span>
+                          <select id="city" value={city} onChange={(e) => { setCity(e.target.value); setDistrict(""); }}>
+                            <option value="">{t.chooseCity}</option>
+                            {cities.map((item) => <option key={item}>{item}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="district">{t.district}</label>
+                        <div className="select-wrap">
+                          <span className="pin-icon">⌖</span>
+                          <select id="district" value={district} onChange={(e) => setDistrict(e.target.value)} disabled={!city}>
+                            <option value="">{t.chooseDistrict}</option>
+                            {districts.map((item) => <option key={item}>{item}</option>)}
+                          </select>
+                        </div>
+                      </div>
+                      <button className="primary-button" disabled={!city || !district} onClick={() => setStarted(true)}>
+                        {t.start}
+                        <span>→</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="bot-bubble bot-bubble--compact">{t.ready}</div>
+                      <div className="quick-actions">
+                        {t.quick.map((item) => <button key={item} onClick={() => selectQuick(item)}>{item}<span>→</span></button>)}
+                      </div>
+                    </>
+                  )}
+                  {messages.map((message, index) => (
+                    <div className="user-bubble" key={`${message.text}-${index}`}>
+                      {message.image && (
+                        message.isImage
+                          ? <img src={message.image} alt={message.fileName ?? ""} />
+                          : <span className="sent-file"><b>PDF</b>{message.fileName}</span>
+                      )}
+                      <span>{message.text}</span>
+                    </div>
+                  ))}
+                  {analyzing && (
+                    <div className="bot-bubble analyzing-bubble">
+                      <span>{f.analyzing}</span><i /><i /><i />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {pendingAttachment && (
+              <div className="pending-attachment">
+                {pendingAttachment.isImage
+                  ? <img src={pendingAttachment.url} alt={pendingAttachment.name} />
+                  : <span>PDF</span>}
+                <div><strong>{pendingAttachment.name}</strong><small>{pendingAttachment.kind === "check" ? f.check : f.explain}</small></div>
+                <button onClick={() => setPendingAttachment(null)} aria-label={f.removeFile}>×</button>
+              </div>
+            )}
+            <form className="chat-input" onSubmit={submitMessage}>
+              <button type="button" className="attach-button" aria-label="Прикрепить файл">＋</button>
+              <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} />
+              <button type="submit" className="send-button" aria-label={t.send}>
+                <svg viewBox="0 0 24 24" fill="none"><path d="m4 12 16-8-5.3 16-3.1-6.1L4 12Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/><path d="m11.6 13.9 3.1-3.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+              </button>
+            </form>
+            <p className="privacy-note"><span>⌾</span>{t.privacy}</p>
+          </div>
+        </section>
+
+        <section className="faq-section" id="faq">
+          <div className="faq-heading">
+            <p className="eyebrow"><span />{t.faqKicker}</p>
+            <h2>{t.faqTitle}</h2>
+            <p>{t.faqSubtitle}</p>
+          </div>
+          <div className="faq-list">
+            {t.faq.map(([question, answer], index) => (
+              <div className={`faq-item ${openFaq === index ? "open" : ""}`} key={question}>
+                <button onClick={() => setOpenFaq(openFaq === index ? null : index)} aria-expanded={openFaq === index}>
+                  <span className="faq-number">0{index + 1}</span>
+                  <strong>{question}</strong>
+                  <span className="faq-toggle">{openFaq === index ? "−" : "+"}</span>
+                </button>
+                <div className="faq-answer"><p>{answer}</p></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div className="footer-brand"><BotMark small /><span>{t.footer}</span></div>
+        <p>© 2025 · {t.disclaimer}</p>
+      </footer>
+
+      <div className={`overlay ${sidebarOpen || authOpen || activeTool || catalogOpen ? "visible" : ""}`} onClick={() => { setSidebarOpen(false); setAuthOpen(false); setActiveTool(null); setCatalogOpen(false); }} />
+
+      <aside className={`side-panel ${sidebarOpen ? "open" : ""}`} aria-hidden={!sidebarOpen}>
+        <div className="side-panel-head">
+          <div className="assistant-title"><BotMark small /><div><strong>{f.menuTitle}</strong><span>{f.menuSubtitle}</span></div></div>
+          <button className="modal-close" onClick={() => setSidebarOpen(false)} aria-label={f.close}>×</button>
+        </div>
+        <div className="profile-card">
+          <div className="profile-avatar">К</div>
+          <div><strong>{language === "en" ? "Guest" : language === "kg" ? "Конок" : "Гость"}</strong><span>{f.auth}</span></div>
+          <button onClick={() => { setSidebarOpen(false); setAuthOpen(true); }}>→</button>
+        </div>
+        <nav className="side-nav">
+          {[
+            { label: f.home, icon: "⌂", href: "#" },
+            { label: f.assistant, icon: "✦", href: "#how" },
+            { label: f.catalog, icon: "▤", href: "#", catalog: true },
+            { label: f.profile, icon: "○", href: "#", protected: true },
+            { label: f.settings, icon: "⚙", href: "#", protected: true },
+          ].map((item, index) => (
+            <a
+              key={item.label}
+              className={index === 0 ? "active" : ""}
+              href={item.href}
+              onClick={(event) => {
+                if (item.protected) {
+                  event.preventDefault();
+                  openProtectedSection();
+                } else if (item.catalog) {
+                  event.preventDefault();
+                  setSidebarOpen(false);
+                  setCatalogOpen(true);
+                } else {
+                  setSidebarOpen(false);
+                }
+              }}
+            >
+              <span>{item.icon}</span>{item.label}<i>›</i>
+            </a>
+          ))}
+        </nav>
+        <div className="side-panel-help"><BotMark small /><p>{language === "en" ? "Need help? Ask the assistant in the chat." : language === "kg" ? "Жардам керекпи? Чаттагы жардамчыдан сураңыз." : "Нужна помощь? Спросите помощника в чате."}</p></div>
+      </aside>
+
+      {authOpen && (
+        <div className="modal auth-modal" role="dialog" aria-modal="true" aria-label={f.auth}>
+          <button className="modal-close" onClick={() => setAuthOpen(false)} aria-label={f.close}>×</button>
+          <BotMark />
+          <h3>{authMode === "login" ? f.login : f.register}</h3>
+          <div className="auth-tabs">
+            <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>{f.login}</button>
+            <button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>{f.register}</button>
+          </div>
+          <form onSubmit={(event) => { event.preventDefault(); setIsAuthenticated(true); setAuthOpen(false); }}>
+            {authMode === "register" && <label>{f.name}<input type="text" required /></label>}
+            <label>{f.email}<input type="email" required placeholder="name@example.com" /></label>
+            <label>{f.password}<input type="password" required placeholder="••••••••" /></label>
+            <button className="primary-button" type="submit">{f.continue}<span>→</span></button>
+          </form>
+        </div>
+      )}
+
+      {activeTool && (
+        <div className="modal tool-modal" role="dialog" aria-modal="true">
+          <button className="modal-close" onClick={() => setActiveTool(null)} aria-label={f.close}>×</button>
+          <div className="modal-icon">{activeTool === "map" ? "⌖" : activeTool === "explain" ? "≡" : "✓"}</div>
+          <h3>{activeTool === "map" ? f.mapTitle : activeTool === "explain" ? f.explainTitle : f.checkTitle}</h3>
+          <p className="modal-description">{activeTool === "map" ? f.mapDescription : activeTool === "explain" ? f.explainDescription : f.checkDescription}</p>
+          {activeTool === "map" ? (
+            <>
+              <div className="map-preview">
+                <iframe
+                  title={f.mapTitle}
+                  src="https://www.openstreetmap.org/export/embed.html?bbox=74.535%2C42.848%2C74.625%2C42.902&layer=mapnik&marker=42.8746%2C74.5698"
+                  loading="lazy"
+                />
+                <a href="https://www.openstreetmap.org/?mlat=42.8746&mlon=74.5698#map=13/42.8746/74.5698" target="_blank" rel="noreferrer">
+                  OpenStreetMap ↗
+                </a>
+              </div>
+              <h4>{f.nearby}</h4>
+              <div className="office-list">
+                <button><span>ЦОН №1</span><small>{language === "en" ? "Passports, certificates, registration" : language === "kg" ? "Паспорт, маалымкат, каттоо" : "Паспорта, справки, регистрация"}</small><i>1.2 км</i></button>
+                <button><span>{language === "en" ? "Tax office" : language === "kg" ? "Салык кызматы" : "Налоговая служба"}</span><small>{language === "en" ? "Tax certificates and applications" : language === "kg" ? "Салык маалымкаттары жана арыздар" : "Налоговые справки и заявления"}</small><i>2.4 км</i></button>
+              </div>
+            </>
+          ) : (
+            <label
+              className={`drop-zone ${fileName ? "has-file" : ""}`}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => { event.preventDefault(); prepareDocument(event.dataTransfer.files[0]); }}
+            >
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => prepareDocument(event.target.files?.[0])} />
+              <span className="upload-icon">{fileName ? "✓" : "↑"}</span>
+              <strong>{fileName ? f.selected : f.upload}</strong>
+              <p>{fileName || f.uploadAlt}</p>
+              {!fileName && <b>{f.selectFile}</b>}
+              <small>{f.formats}</small>
+            </label>
+          )}
+        </div>
+      )}
+      {catalogOpen && (
+        <div className="modal catalog-modal" role="dialog" aria-modal="true" aria-label={f.catalogTitle}>
+          <button className="modal-close" onClick={() => setCatalogOpen(false)} aria-label={f.close}>×</button>
+          <div className="modal-icon">▤</div>
+          <h3>{f.catalogTitle}</h3>
+          <p className="modal-description">{f.catalogSubtitle}</p>
+          <label className="catalog-search">
+            <span>⌕</span>
+            <input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder={f.catalogSearch} />
+          </label>
+          <div className="catalog-count">{filteredDocuments.length} {f.documentsFound}</div>
+          <div className="document-list">
+            {filteredDocuments.map(([title, category, format], index) => (
+              <button key={title}>
+                <span className={`document-type ${format === "DOCX" ? "docx" : ""}`}>{format}</span>
+                <span><strong>{title}</strong><small>{category} · {format}</small></span>
+                <i>↓</i>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className={`account-warning ${accountWarning ? "visible" : ""}`} role="status">
+        <span>!</span>
+        <strong>{f.signInWarning}</strong>
+        <button onClick={() => { setAccountWarning(false); setSidebarOpen(false); setAuthOpen(true); }}>{f.login}</button>
+      </div>
+    </div>
+  );
+}
+
+export default App;
