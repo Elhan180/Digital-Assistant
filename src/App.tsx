@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import {type FormEvent, useEffect, useMemo, useState } from "react";
 
 type Language = "ru" | "kg" | "en";
 
@@ -330,13 +330,18 @@ function BotMark({ small = false }: { small?: boolean }) {
 }
 
 function App() {
-  const [language, setLanguage] = useState<Language>("ru");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const [started, setStarted] = useState(false);
+    const [language, setLanguage] = useState<Language>(() => (localStorage.getItem("kyzmat_lang") as Language) || "ru");
+  const [city, setCity] = useState(() => localStorage.getItem("kyzmat_city") || "");
+  const [district, setDistrict] = useState(() => localStorage.getItem("kyzmat_district") || "");
+  const [started, setStarted] = useState(() => localStorage.getItem("kyzmat_started") === "true");
+
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<{ text: string; image?: string; fileName?: string; isImage?: boolean }[]>([]);
+    const [messages, setMessages] = useState<{ text: string; image?: string; fileName?: string; isImage?: boolean }[]>(() => {
+    const saved = localStorage.getItem("kyzmat_messages");
+    return saved ? JSON.parse(saved) : [];
+  });
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
@@ -344,10 +349,46 @@ function App() {
   const [fileName, setFileName] = useState("");
   const [pendingAttachment, setPendingAttachment] = useState<{ name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem("kyzmat_auth") === "true");
+  const [userName, setUserName] = useState(() => localStorage.getItem("kyzmat_user") || "");
+  const [authNameInput, setAuthNameInput] = useState("");
+  const [authEmailInput, setAuthEmailInput] = useState("");
+  
+  useEffect(() => {
+    localStorage.setItem("kyzmat_auth", String(isAuthenticated));
+    localStorage.setItem("kyzmat_user", userName);
+    localStorage.setItem("kyzmat_lang", language);
+    localStorage.setItem("kyzmat_city", city);
+    localStorage.setItem("kyzmat_district", district);
+    localStorage.setItem("kyzmat_started", String(started));
+  }, [isAuthenticated, userName, language, city, district, started]);
+
+  useEffect(() => {
+    const serializable = messages.map(({ text, fileName, isImage }) => ({ text, fileName, isImage }));
+    localStorage.setItem("kyzmat_messages", JSON.stringify(serializable));
+  }, [messages]);
+
+
   const [accountWarning, setAccountWarning] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [accountModal, setAccountModal] = useState<"profile" | "settings" | null>(null);
+  const [firstName, setFirstName] = useState(() => localStorage.getItem("kyzmat_first_name") || "Азамат");
+  const [lastName, setLastName] = useState(() => localStorage.getItem("kyzmat_last_name") || "Токтосунов");
+  const [userEmail, setUserEmail] = useState(() => localStorage.getItem("kyzmat_email") || "test@admin");
+  const [userPhone, setUserPhone] = useState(() => localStorage.getItem("kyzmat_phone") || "+996 555 123 456");
+  const [notifyStatus, setNotifyStatus] = useState(() => localStorage.getItem("kyzmat_notify") !== "false");
+  const [saveHistory, setSaveHistory] = useState(() => localStorage.getItem("kyzmat_save_history") !== "false");
+    useEffect(() => {
+    localStorage.setItem("kyzmat_first_name", firstName);
+    localStorage.setItem("kyzmat_last_name", lastName);
+    localStorage.setItem("kyzmat_email", userEmail);
+    localStorage.setItem("kyzmat_phone", userPhone);
+    localStorage.setItem("kyzmat_notify", String(notifyStatus));
+    localStorage.setItem("kyzmat_save_history", String(saveHistory));
+  }, [firstName, lastName, userEmail, userPhone, notifyStatus, saveHistory]);
+
+
   const t = copy[language];
   const f = featureCopy[language];
   const cities = Object.keys(regions[language]);
@@ -402,14 +443,16 @@ function App() {
     window.setTimeout(() => document.querySelector<HTMLInputElement>(".chat-input input")?.focus(), 100);
   };
 
-  const openProtectedSection = () => {
+    const openProtectedSection = (section: "profile" | "settings") => {
     if (isAuthenticated) {
       setSidebarOpen(false);
+      setAccountModal(section);
       return;
     }
     setAccountWarning(true);
     window.setTimeout(() => setAccountWarning(false), 2600);
   };
+
 
   return (
     <div className="app-shell">
@@ -438,10 +481,14 @@ function App() {
               </button>
             ))}
           </div>
-          <button className="auth-button" onClick={() => setAuthOpen(true)}>
+                    <button
+            className="auth-button"
+            onClick={() => (isAuthenticated ? setIsAuthenticated(false) : setAuthOpen(true))}
+          >
             <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8"/><path d="M5.5 20c.5-4 2.7-6 6.5-6s6 2 6.5 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-            <span>{f.auth}</span>
+            <span>{isAuthenticated ? `${userName || "Профиль"} (Выйти)` : f.auth}</span>
           </button>
+
           <button className="menu-button" onClick={() => setSidebarOpen(true)} aria-label={f.menu}>
             <span /><span /><span />
           </button>
@@ -605,34 +652,39 @@ function App() {
         <p>© 2025 · {t.disclaimer}</p>
       </footer>
 
-      <div className={`overlay ${sidebarOpen || authOpen || activeTool || catalogOpen ? "visible" : ""}`} onClick={() => { setSidebarOpen(false); setAuthOpen(false); setActiveTool(null); setCatalogOpen(false); }} />
+        <div className={`overlay ${sidebarOpen || authOpen || activeTool || catalogOpen || accountModal ? "visible" : ""}`} onClick={() => { setSidebarOpen(false); setAuthOpen(false); setActiveTool(null); setCatalogOpen(false); setAccountModal(null); }} />
+
 
       <aside className={`side-panel ${sidebarOpen ? "open" : ""}`} aria-hidden={!sidebarOpen}>
         <div className="side-panel-head">
           <div className="assistant-title"><BotMark small /><div><strong>{f.menuTitle}</strong><span>{f.menuSubtitle}</span></div></div>
           <button className="modal-close" onClick={() => setSidebarOpen(false)} aria-label={f.close}>×</button>
         </div>
-        <div className="profile-card">
-          <div className="profile-avatar">К</div>
-          <div><strong>{language === "en" ? "Guest" : language === "kg" ? "Конок" : "Гость"}</strong><span>{f.auth}</span></div>
-          <button onClick={() => { setSidebarOpen(false); setAuthOpen(true); }}>→</button>
+                <div className="profile-card">
+          <div className="profile-avatar">{isAuthenticated && userName ? userName[0].toUpperCase() : "К"}</div>
+          <div>
+            <strong>{isAuthenticated ? userName : (language === "en" ? "Guest" : language === "kg" ? "Конок" : "Гость")}</strong>
+            <span>{isAuthenticated ? (language === "en" ? "Signed in" : language === "kg" ? "Кирдиңиз" : "Вы вошли в аккаунт") : f.auth}</span>
+          </div>
+          <button onClick={() => { setSidebarOpen(false); isAuthenticated ? setIsAuthenticated(false) : setAuthOpen(true); }}>→</button>
         </div>
-        <nav className="side-nav">
+
+                <nav className="side-nav">
           {[
             { label: f.home, icon: "⌂", href: "#" },
             { label: f.assistant, icon: "✦", href: "#how" },
             { label: f.catalog, icon: "▤", href: "#", catalog: true },
-            { label: f.profile, icon: "○", href: "#", protected: true },
-            { label: f.settings, icon: "⚙", href: "#", protected: true },
+            { label: f.profile, icon: "○", href: "#", section: "profile" as const },
+            { label: f.settings, icon: "⚙", href: "#", section: "settings" as const },
           ].map((item, index) => (
             <a
               key={item.label}
               className={index === 0 ? "active" : ""}
               href={item.href}
               onClick={(event) => {
-                if (item.protected) {
+                if (item.section) {
                   event.preventDefault();
-                  openProtectedSection();
+                  openProtectedSection(item.section);
                 } else if (item.catalog) {
                   event.preventDefault();
                   setSidebarOpen(false);
@@ -646,6 +698,7 @@ function App() {
             </a>
           ))}
         </nav>
+
         <div className="side-panel-help"><BotMark small /><p>{language === "en" ? "Need help? Ask the assistant in the chat." : language === "kg" ? "Жардам керекпи? Чаттагы жардамчыдан сураңыз." : "Нужна помощь? Спросите помощника в чате."}</p></div>
       </aside>
 
@@ -658,12 +711,21 @@ function App() {
             <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>{f.login}</button>
             <button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>{f.register}</button>
           </div>
-          <form onSubmit={(event) => { event.preventDefault(); setIsAuthenticated(true); setAuthOpen(false); }}>
-            {authMode === "register" && <label>{f.name}<input type="text" required /></label>}
-            <label>{f.email}<input type="email" required placeholder="name@example.com" /></label>
+                    <form onSubmit={(event) => {
+            event.preventDefault();
+            const displayName = authNameInput.trim() || authEmailInput.split("@")[0] || "Пользователь";
+            setUserName(displayName);
+            setIsAuthenticated(true);
+            setAuthOpen(false);
+          }}>
+            {authMode === "register" && (
+              <label>{f.name}<input type="text" required value={authNameInput} onChange={(e) => setAuthNameInput(e.target.value)} /></label>
+            )}
+            <label>{f.email}<input type="email" required placeholder="name@example.com" value={authEmailInput} onChange={(e) => setAuthEmailInput(e.target.value)} /></label>
             <label>{f.password}<input type="password" required placeholder="••••••••" /></label>
             <button className="primary-button" type="submit">{f.continue}<span>→</span></button>
           </form>
+
         </div>
       )}
 
@@ -729,12 +791,114 @@ function App() {
           </div>
         </div>
       )}
-      <div className={`account-warning ${accountWarning ? "visible" : ""}`} role="status">
-        <span>!</span>
-        <strong>{f.signInWarning}</strong>
-        <button onClick={() => { setAccountWarning(false); setSidebarOpen(false); setAuthOpen(true); }}>{f.login}</button>
+  {accountModal && (
+    <div className="modal auth-modal" style={{ width: "min(560px, calc(100vw - 28px))", textAlign: "left" }} role="dialog" aria-modal="true">
+      <button className="modal-close" onClick={() => setAccountModal(null)} aria-label={f.close}>×</button>
+      <div className="modal-icon">{accountModal === "profile" ? "○" : "⚙"}</div>
+      <h3 style={{ textAlign: "left", marginBottom: "4px" }}>{f.menuTitle}</h3>
+      <p className="modal-description">
+        {language === "en" ? "Manage your profile and assistant settings" : language === "kg" ? "Профилди жана жардамчынын жөндөөлөрүн башкаруу" : "Управление профилем и параметрами помощника"}
+      </p>
+
+      <div className="auth-tabs">
+        <button type="button" className={accountModal === "profile" ? "active" : ""} onClick={() => setAccountModal("profile")}>{f.profile}</button>
+        <button type="button" className={accountModal === "settings" ? "active" : ""} onClick={() => setAccountModal("settings")}>{f.settings}</button>
       </div>
+
+      {accountModal === "profile" ? (
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          setUserName(`${firstName} ${lastName}`.trim());
+          setAccountModal(null);
+        }}>
+          <div className="profile-card" style={{ margin: "0 0 6px", gridTemplateColumns: "46px 1fr" }}>
+            <div className="profile-avatar" style={{ width: 46, height: 46, fontSize: 15 }}>
+              {(firstName[0] || "А").toUpperCase()}
+            </div>
+            <div>
+              <strong style={{ fontSize: 14 }}>{`${firstName} ${lastName}`.trim() || userName}</strong>
+              <span style={{ color: "#15803d", fontSize: 10, fontWeight: 700 }}>
+                ✓ {language === "en" ? "Account verified" : language === "kg" ? "Аккаунт тастыкталды" : "Аккаунт подтверждён"}
+              </span>
+            </div>
+          </div>
+
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <label>
+                {language === "en" ? "First name" : language === "kg" ? "Аты" : "Имя"}
+                <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+              </label>
+              <label>
+                {language === "en" ? "Last name" : language === "kg" ? "Фамилиясы" : "Фамилия"}
+                <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+              </label>
+            </div>
+
+            <label>
+              {f.email}
+            <input type="email" value={userEmail} onChange={(e) => setUserEmail(e.target.value)} />
+          </label>
+
+          <label>
+            {language === "en" ? "Phone" : language === "kg" ? "Телефон" : "Телефон"}
+            <input type="tel" value={userPhone} onChange={(e) => setUserPhone(e.target.value)} />
+          </label>
+
+          <div style={{ padding: "11px 13px", borderRadius: "10px", background: "#f4f8fc", border: "1px solid #e1ebf5", fontSize: "11px", color: "#556b80" }}>
+            <strong>{language === "en" ? "Region:" : language === "kg" ? "Аймак:" : "Регион:"}</strong>{" "}
+            {city ? `${city}${district ? `, ${district}` : ""}` : (language === "en" ? "Not selected" : language === "kg" ? "Тандалган эмес" : "Не выбран")}
+          </div>
+
+                      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "10px", marginTop: "6px" }}>
+              <button className="primary-button" type="submit" style={{ margin: 0, gridColumn: "auto" }}>
+                {language === "en" ? "Save" : language === "kg" ? "Сактоо" : "Сохранить"}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setIsAuthenticated(false); setAccountModal(null); }}
+                style={{ height: "43px", borderRadius: "10px", border: "1px solid #fecaca", background: "#fef2f2", color: "#dc2626", fontSize: "11px", fontWeight: 800, cursor: "pointer" }}
+              >
+                {language === "en" ? "Sign out" : language === "kg" ? "Чыгуу" : "Выйти из аккаунта"}
+              </button>
+            </div>
+          </form>
+
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <div>
+            <div style={{ fontSize: "10px", fontWeight: 700, color: "#556b80", marginBottom: "8px" }}>
+              {language === "en" ? "Interface language" : language === "kg" ? "Интерфейс тили" : "Язык интерфейса"}
+            </div>
+            <div className="language-switch" style={{ width: "fit-content" }}>
+              {(["kg", "ru", "en"] as Language[]).map((item) => (
+                <button key={item} type="button" className={language === item ? "active" : ""} onClick={() => changeLanguage(item)}>
+                  {item.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: "13px 14px", border: "1px solid #dce7f1", borderRadius: "11px", background: "#fbfdff", cursor: "pointer", fontSize: "11px", color: "#1d354c" }}>
+            <span>{language === "en" ? "Application status notifications" : language === "kg" ? "Арыздардын статусу боюнча билдирүүлөр" : "Уведомления о статусе заявлений"}</span>
+            <input type="checkbox" checked={notifyStatus} onChange={(e) => setNotifyStatus(e.target.checked)} style={{ width: 17, height: 17, accentColor: "#0968da" }} />
+          </label>
+
+          <label style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: "13px 14px", border: "1px solid #dce7f1", borderRadius: "11px", background: "#fbfdff", cursor: "pointer", fontSize: "11px", color: "#1d354c" }}>
+            <span>{language === "en" ? "Save request history" : language === "kg" ? "Кайрылуулардын таржымалын сактоо" : "Сохранять историю обращений"}</span>
+            <input type="checkbox" checked={saveHistory} onChange={(e) => setSaveHistory(e.target.checked)} style={{ width: 17, height: 17, accentColor: "#0968da" }} />
+          </label>
+        </div>
+      )}
+          </div>
+    )}
+
+    <div className={`account-warning ${accountWarning ? "visible" : ""}`} role="status">
+      <span>!</span>
+      <strong>{f.signInWarning}</strong>
+      <button onClick={() => { setAccountWarning(false); setSidebarOpen(false); setAuthOpen(true); }}>{f.login}</button>
     </div>
+  </div>
+
   );
 }
 
