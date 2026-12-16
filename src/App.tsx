@@ -337,11 +337,16 @@ function App() {
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [input, setInput] = useState("");
-    const [messages, setMessages] = useState<{ sender?: "user" | "bot"; text: string; image?: string; fileName?: string; isImage?: boolean }[]>(() => {
+    const getStorageKey = (auth: boolean, email: string) =>
+  auth && email ? `kyzmat_messages_${email.toLowerCase()}` : "kyzmat_messages_guest";
 
-    const saved = localStorage.getItem("kyzmat_messages");
-    return saved ? JSON.parse(saved) : [];
-  });
+const [messages, setMessages] = useState<{ sender?: "user" | "bot"; text: string; image?: string; fileName?: string; isImage?: boolean }[]>(() => {
+  const auth = localStorage.getItem("kyzmat_auth") === "true";
+  const email = localStorage.getItem("kyzmat_email") || "";
+  const saved = localStorage.getItem(getStorageKey(auth, email));
+  return saved ? JSON.parse(saved) : [];
+});
+
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -349,7 +354,7 @@ function App() {
   const [activeTool, setActiveTool] = useState<"map" | "explain" | "check" | null>(null);
   const [fileName, setFileName] = useState("");
   const [pendingAttachment, setPendingAttachment] = useState<{ name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
+  const [analyzing, setAnalyzing] = useState<"thinking" | "document" | null>(null);
     const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem("kyzmat_auth") === "true");
   const [userName, setUserName] = useState(() => localStorage.getItem("kyzmat_user") || "");
   const [authNameInput, setAuthNameInput] = useState("");
@@ -364,11 +369,8 @@ function App() {
     localStorage.setItem("kyzmat_started", String(started));
   }, [isAuthenticated, userName, language, city, district, started]);
 
-  useEffect(() => {
-    const serializable = messages.map(({ sender, text, fileName, isImage }) => ({ sender, text, fileName, isImage }));
+  
 
-    localStorage.setItem("kyzmat_messages", JSON.stringify(serializable));
-  }, [messages]);
 
 
   const [accountWarning, setAccountWarning] = useState(false);
@@ -390,6 +392,16 @@ function App() {
     localStorage.setItem("kyzmat_save_history", String(saveHistory));
   }, [firstName, lastName, userEmail, userPhone, notifyStatus, saveHistory]);
 
+  useEffect(() => {
+  const saved = localStorage.getItem(getStorageKey(isAuthenticated, userEmail));
+  setMessages(saved ? JSON.parse(saved) : []);
+}, [isAuthenticated, userEmail]);
+
+useEffect(() => {
+  if (!saveHistory && isAuthenticated) return;
+  const serializable = messages.map(({ sender, text, fileName, isImage }) => ({ sender, text, fileName, isImage }));
+  localStorage.setItem(getStorageKey(isAuthenticated, userEmail), JSON.stringify(serializable));
+}, [messages, isAuthenticated, userEmail, saveHistory]);
 
   const t = copy[language];
   const f = featureCopy[language];
@@ -410,8 +422,9 @@ function App() {
     setMessages([]);
   };
 
-  const sendToBackend = async (textToSend: string) => {
-  setAnalyzing(true);
+  const sendToBackend = async (textToSend: string, isDoc = false) => {
+  setAnalyzing(isDoc ? "document" : "thinking");
+
   try {
     const response = await fetch("http://localhost:8000/api/chat/", {
       method: "POST",
@@ -454,7 +467,7 @@ function App() {
       },
     ]);
   } finally {
-    setAnalyzing(false);
+    setAnalyzing(null);
   }
 };
 
@@ -473,10 +486,12 @@ const submitMessage = async (event: FormEvent) => {
       isImage: pendingAttachment?.isImage,
     },
   ]);
-  setInput("");
-  setPendingAttachment(null);
+  const hasDoc = Boolean(pendingAttachment);
+setInput("");
+setPendingAttachment(null);
 
-  await sendToBackend(userText);
+await sendToBackend(userText, hasDoc);
+
 };
 
 const selectQuick = async (value: string) => {
@@ -497,7 +512,7 @@ const selectQuick = async (value: string) => {
     });
     setInput(documentTool === "explain" ? f.promptExplain : f.promptCheck);
     setStarted(true);
-    setAnalyzing(false);
+    setAnalyzing(null);
     setActiveTool(null);
     window.setTimeout(() => document.querySelector<HTMLInputElement>(".chat-input input")?.focus(), 100);
   };
@@ -668,10 +683,20 @@ const selectQuick = async (value: string) => {
                 )}
 
                   {analyzing && (
-                    <div className="bot-bubble analyzing-bubble">
-                      <span>{f.analyzing}</span><i /><i /><i />
-                    </div>
-                  )}
+  <div className="bot-bubble analyzing-bubble">
+    <span>
+      {analyzing === "document"
+        ? f.analyzing
+        : language === "en"
+          ? "Thinking"
+          : language === "kg"
+            ? "Ойлонуп жатат"
+            : "Думает"}
+    </span>
+    <i /><i /><i />
+  </div>
+)}
+
                 </div>
               </div>
             </div>
@@ -784,9 +809,11 @@ const selectQuick = async (value: string) => {
                     <form onSubmit={(event) => {
             event.preventDefault();
             const displayName = authNameInput.trim() || authEmailInput.split("@")[0] || "Пользователь";
-            setUserName(displayName);
-            setIsAuthenticated(true);
-            setAuthOpen(false);
+setUserName(displayName);
+setUserEmail(authEmailInput.trim());
+setIsAuthenticated(true);
+setAuthOpen(false);
+
           }}>
             {authMode === "register" && (
               <label>{f.name}<input type="text" required value={authNameInput} onChange={(e) => setAuthNameInput(e.target.value)} /></label>
