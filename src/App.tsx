@@ -612,12 +612,28 @@ const downloadDocumentTemplate = (title: string, category: string) => {
 
 
   const changeLanguage = (next: Language) => {
-    setLanguage(next);
-    setCity("");
-    setDistrict("");
-    setStarted(false);
-    setMessages([]);
-  };
+  const prevCities = Object.keys(regions[language]);
+  const nextCities = Object.keys(regions[next]);
+
+  const cityIdx = prevCities.indexOf(city);
+  const nextCity = cityIdx !== -1 ? nextCities[cityIdx] || "" : "";
+
+  let nextDistrict = "";
+  if (city && district) {
+    const prevDistricts = (regions[language] as Record<string, string[]>)[city] || [];
+    const distIdx = prevDistricts.indexOf(district);
+    const nextDistricts = nextCity ? (regions[next] as Record<string, string[]>)[nextCity] || [] : [];
+    if (distIdx !== -1 && nextDistricts[distIdx]) {
+      nextDistrict = nextDistricts[distIdx];
+    }
+  }
+
+  setLanguage(next);
+  setCity(nextCity);
+  setDistrict(nextDistrict);
+};
+
+
 
   const sendToBackend = async (
   textToSend: string,
