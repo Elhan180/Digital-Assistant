@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -20,13 +19,17 @@ class ChatRequest(BaseModel):
 @router.post("/")
 async def chat(request: ChatRequest):
     try:
-        result = await process_message(request.message)
+        result = await process_message(
+            message=request.message,
+            city=request.city,
+            district=request.district,
+        )
 
         result["session_id"] = request.session_id
 
         return result
     except Exception as e:
-      print("CHAT ERROR:", repr(e))
+        print("CHAT ERROR:", repr(e))
 
     raise HTTPException(
         status_code=503,

@@ -337,7 +337,8 @@ function App() {
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [input, setInput] = useState("");
-    const [messages, setMessages] = useState<{ text: string; image?: string; fileName?: string; isImage?: boolean }[]>(() => {
+    const [messages, setMessages] = useState<{ sender?: "user" | "bot"; text: string; image?: string; fileName?: string; isImage?: boolean }[]>(() => {
+
     const saved = localStorage.getItem("kyzmat_messages");
     return saved ? JSON.parse(saved) : [];
   });
@@ -364,7 +365,8 @@ function App() {
   }, [isAuthenticated, userName, language, city, district, started]);
 
   useEffect(() => {
-    const serializable = messages.map(({ text, fileName, isImage }) => ({ text, fileName, isImage }));
+    const serializable = messages.map(({ sender, text, fileName, isImage }) => ({ sender, text, fileName, isImage }));
+
     localStorage.setItem("kyzmat_messages", JSON.stringify(serializable));
   }, [messages]);
 
@@ -408,23 +410,80 @@ function App() {
     setMessages([]);
   };
 
-  const submitMessage = (event: FormEvent) => {
-    event.preventDefault();
-    if (!input.trim()) return;
-    setMessages((current) => [...current, {
-      text: input.trim(),
+  const sendToBackend = async (textToSend: string) => {
+  setAnalyzing(true);
+  try {
+    const response = await fetch("http://localhost:8000/api/chat/", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: textToSend,
+        city: city || null,
+        district: district || null,
+        session_id: "web-session",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const botReply =
+      data.reply ||
+      data.response ||
+      data.answer ||
+      data.message ||
+      (typeof data === "string" ? data : JSON.stringify(data));
+
+    setMessages((current) => [...current, { sender: "bot", text: botReply }]);
+  } catch (error) {
+    console.error("Ошибка связи с Kyzmat AI:", error);
+    setMessages((current) => [
+      ...current,
+      {
+        sender: "bot",
+        text:
+          language === "en"
+            ? "Could not connect to the AI server. Make sure the backend is running."
+            : language === "kg"
+              ? "AI серверине туташуу мүмкүн болгон жок. Бэкенд иштеп жатканын текшериңиз."
+              : "Не удалось связаться с сервером ИИ. Убедитесь, что бэкенд запущен.",
+      },
+    ]);
+  } finally {
+    setAnalyzing(false);
+  }
+};
+
+const submitMessage = async (event: FormEvent) => {
+  event.preventDefault();
+  if (!input.trim()) return;
+  const userText = input.trim();
+
+  setMessages((current) => [
+    ...current,
+    {
+      sender: "user",
+      text: userText,
       image: pendingAttachment?.url,
       fileName: pendingAttachment?.name,
       isImage: pendingAttachment?.isImage,
-    }]);
-    if (pendingAttachment) setAnalyzing(true);
-    setInput("");
-    setPendingAttachment(null);
-  };
+    },
+  ]);
+  setInput("");
+  setPendingAttachment(null);
 
-  const selectQuick = (value: string) => {
-    setMessages((current) => [...current, { text: value }]);
-  };
+  await sendToBackend(userText);
+};
+
+const selectQuick = async (value: string) => {
+  setMessages((current) => [...current, { sender: "user", text: value }]);
+  await sendToBackend(value);
+};
+
 
   const prepareDocument = (file?: File) => {
     if (!file || !activeTool || activeTool === "map") return;
@@ -587,16 +646,27 @@ function App() {
                       </div>
                     </>
                   )}
-                  {messages.map((message, index) => (
-                    <div className="user-bubble" key={`${message.text}-${index}`}>
-                      {message.image && (
-                        message.isImage
-                          ? <img src={message.image} alt={message.fileName ?? ""} />
-                          : <span className="sent-file"><b>PDF</b>{message.fileName}</span>
-                      )}
+                                  {messages.map((message, index) =>
+                  message.sender === "bot" ? (
+                    <div className="bot-bubble bot-bubble--compact" key={`bot-${index}`}>
+                      <p style={{ whiteSpace: "pre-line" }}>{message.text}</p>
+                    </div>
+                  ) : (
+                    <div className="user-bubble" key={`user-${index}`}>
+                      {message.image &&
+                        (message.isImage ? (
+                          <img src={message.image} alt={message.fileName ?? ""} />
+                        ) : (
+                          <span className="sent-file">
+                            <b>PDF</b>
+                            {message.fileName}
+                          </span>
+                        ))}
                       <span>{message.text}</span>
                     </div>
-                  ))}
+                  ),
+                )}
+
                   {analyzing && (
                     <div className="bot-bubble analyzing-bubble">
                       <span>{f.analyzing}</span><i /><i /><i />
