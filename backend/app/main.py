@@ -7,7 +7,8 @@ from app.api.routes import (
     services,
     benefits,
     documents,
-    institutions
+    institutions,
+    auth,
 )
 
 app = FastAPI(
@@ -30,6 +31,8 @@ app.include_router(services.router)
 app.include_router(benefits.router)
 app.include_router(documents.router)
 app.include_router(institutions.router)
+app.include_router(auth.router)
+
 
 
 @app.get("/api/health", tags=["Health"])
