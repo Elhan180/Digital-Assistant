@@ -1,5 +1,5 @@
 import {type FormEvent, useEffect, useMemo, useState } from "react";
-
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 type Language = "ru" | "kg" | "en";
 
 const regions = {
@@ -578,12 +578,12 @@ const downloadDocumentTemplate = (title: string, category: string) => {
       if (district) formData.append("district", district);
       formData.append("session_id", "web-session");
 
-      response = await fetch("http://localhost:8000/api/chat/document", {
+      response = await fetch(`${API_BASE}/api/chat/document`, {
         method: "POST",
         body: formData,
       });
     } else {
-      response = await fetch("http://localhost:8000/api/chat/", {
+      response = await fetch(`${API_BASE}/api/chat/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -989,7 +989,7 @@ const selectQuick = async (value: string) => {
               password: authPasswordInput,
             };
 
-      const response = await fetch(`http://localhost:8000${endpoint}`, {
+      const response = await fetch(`${API_BASE}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
