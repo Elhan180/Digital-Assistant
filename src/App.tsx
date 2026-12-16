@@ -629,12 +629,13 @@ const downloadDocumentTemplate = (title: string, category: string) => {
 
     if (attachment) {
       const formData = new FormData();
-      formData.append("file", attachment.file);
-      formData.append("message", textToSend);
-      formData.append("mode", attachment.kind);
-      if (city) formData.append("city", city);
-      if (district) formData.append("district", district);
-      formData.append("session_id", "web-session");
+formData.append("file", attachment.file);
+formData.append("message", textToSend);
+formData.append("mode", attachment.kind);
+formData.append("language", language);
+if (city) formData.append("city", city);
+if (district) formData.append("district", district);
+formData.append("session_id", "web-session");
 
       response = await fetch(`${API_BASE}/api/chat/document`, {
         method: "POST",
@@ -650,6 +651,7 @@ const downloadDocumentTemplate = (title: string, category: string) => {
           message: textToSend,
           city: city || null,
           district: district || null,
+          language,
           session_id: "web-session",
         }),
       });

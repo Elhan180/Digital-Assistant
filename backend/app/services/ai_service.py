@@ -8,6 +8,33 @@ from app.core.config import settings
 
 KB_PATH = Path(__file__).resolve().parent.parent / "data" / "knowledge_base.json"
 
+EN_KG_ALIASES = {
+    "passport": "паспорт",
+    "id card": "паспорт id",
+    "international passport": "загранпаспорт",
+    "benefit": "пособие балага суйунчу",
+    "benefits": "пособие балага суйунчу",
+    "allowance": "пособие",
+    "registration": "прописка регистрация",
+    "residence": "прописка регистрация",
+    "family": "состав семьи",
+    "certificate": "справка",
+    "income": "доход справка о доходах",
+    "tax": "налоговая инн",
+    "pin": "инн пин",
+    "car": "авто автомобиль машина",
+    "vehicle": "авто автомобиль машина",
+    "driving": "права водительское",
+    "license": "права водительское",
+    "licence": "права водительское",
+    "fine": "штраф",
+    "жөлөкпул": "пособие балага суйунчу",
+    "каттоо": "прописка регистрация",
+    "маалымкат": "справка",
+    "унаа": "авто автомобиль",
+    "айдоочулук": "права водительское",
+    "салык": "налоговая инн",
+}
 
 def load_knowledge_base() -> list[dict]:
     if not KB_PATH.exists():
@@ -15,16 +42,21 @@ def load_knowledge_base() -> list[dict]:
     with open(KB_PATH, "r", encoding="utf-8") as f:
         return json.load(f)
 
-
 def search_knowledge_base(query: str, kb: list[dict], top_k: int = 3) -> list[dict]:
     q = query.lower()
-    words = [w for w in re.findall(r"[а-яёa-z0-9үөң-]+", q) if len(w) > 2]
+    expanded_terms = [q]
+    for alias, ru_term in EN_KG_ALIASES.items():
+        if alias in q:
+            expanded_terms.append(ru_term)
+    expanded_query = " ".join(expanded_terms)
+
+    words = [w for w in re.findall(r"[а-яёa-z0-9үөң-]+", expanded_query) if len(w) > 2]
     scored = []
 
     for item in kb:
         score = 0
         for kw in item.get("keywords", []):
-            if kw.lower() in q:
+            if kw.lower() in expanded_query:
                 score += 5
         text_blob = f"{item.get('service_name', '')} {' '.join(item.get('documents', []))}".lower()
         for w in words:
@@ -36,8 +68,25 @@ def search_knowledge_base(query: str, kb: list[dict], top_k: int = 3) -> list[di
     scored.sort(key=lambda x: x[0], reverse=True)
     return [item for _, item in scored[:top_k]]
 
+def get_language_rule(language: str) -> str:
+    if language == "en":
+        return (
+            "CRITICAL LANGUAGE RULE: You MUST write the entire 'answer' strictly in fluent, natural English. "
+            "Translate all document names, steps, fees, and legal references from the Russian knowledge base into clear English."
+        )
+    if language == "kg":
+        return (
+            "МААНИЛҮҮ ТИЛ ЭРЕЖЕСИ: Жоопту ('answer') ТОЛУГУ МЕНЕН таза кыргыз тилинде жаз. "
+            "Базадагы орусча документтердин аталыштарын жана нускамаларды кыргыз тилине которуп бер."
+        )
+    return "ВАЖНО: Пиши весь ответ ('answer') на русском языке."
 
-async def process_message(message: str, city: str | None = None, district: str | None = None) -> dict:
+async def process_message(
+    message: str,
+    city: str | None = None,
+    district: str | None = None,
+    language: str = "ru",
+) -> dict:
     if not settings.GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
 
@@ -56,43 +105,37 @@ async def process_message(message: str, city: str | None = None, district: str |
     if matched_docs:
         context_block = json.dumps(matched_docs, ensure_ascii=False, indent=2)
     else:
-        context_block = "В локальной базе регламентов не найдено точной статьи по этому запросу."
+        context_block = "No exact article found in the local regulations database."
 
-    location_context = ""
-    if city or district:
-        location_context = f"Локация пользователя: {city or ''}, {district or ''}."
+    location_context = f"User location: {city or ''}, {district or ''}." if (city or district) else ""
+    lang_rule = get_language_rule(language)
 
     prompt = f"""
-Ты — KYZMAT AI, официальный цифровой ИИ-консультант по государственным услугам Кыргызской Республики.
-Отвечай строго на том же языке, на котором написан вопрос пользователя (русский, кыргызский или английский).
+You are KYZMAT AI, an official digital AI consultant for public services in the Kyrgyz Republic (Public Service Centres / Tunduk / SRS / MLSP / STS / Unaa).
+{lang_rule}
 
-ЖЕСТКИЕ ПРАВИЛА ПРОТИВ ВЫДУМОК (GROUNDING):
-ПРАВИЛА ОТВЕТА (ГИБРИДНЫЙ РЕЖИМ):
-1. Если в блоке «БАЗА ЗНАНИЙ» найдена подходящая услуга — опирайся в первую очередь на неё: бери суммы, сроки, список документов и законы строго оттуда, не меняя цифры. Обязательно укажи подходящие бланки из `catalog_templates` и блок «Нормативная база» из `legal_basis`.
-2. Если в базе знаний нет точной статьи по этому вопросу (например, вопрос про штрафы «Безопасный город», регистрацию брака, налоговый режим, график ЦОНов или общую консультацию) — отвечай как грамотный консультант по госуслугам Кыргызстана: объясни общий порядок действий и подскажи официальный портал (portal.tunduk.kg, srs.gov.kg, sti.gov.kg) или колл-центр (119).
-3. Если точная сумма пошлины, штраф или номер статьи закона тебе доподлинно не известны — не угадывай цифры, а прямо напиши, что актуальный тариф нужно уточнить на официальном портале или в ЦОН.
-4. На обычные приветствия и уточняющие вопросы отвечай вежливо, кратко и по делу.
-   - Дай пошаговую инструкцию (куда идти / онлайн через Түндүк, список документов, сроки и стоимость).
-   - Обязательно укажи подходящие шаблоны из поля `catalog_templates` (чтобы пользователь мог скачать их в разделе «Каталог документов» на сайте).
-   - В конце ответа добавь блок «Нормативная база» со ссылкой на закон из поля `legal_basis`.
+HYBRID GROUNDING RULES:
+1. If a matching service is provided in the KNOWLEDGE BASE below, rely primarily on it: use the exact fees (in KGS/som), processing times, required documents, and legal basis without inventing numbers. Mention the relevant templates from `catalog_templates` and include a Legal Basis section from `legal_basis`.
+2. If no exact article is found in the knowledge base (e.g., traffic fines, marriage registration, general questions), act as a helpful Kyrgyzstan public services consultant: explain the general procedure and point to official portals (portal.tunduk.kg, srs.gov.kg, sti.gov.kg) or call center 119.
+3. Never guess exact fees or law numbers if you are not sure.
 
 {location_context}
 
-БАЗА ЗНАНИЙ (ОФИЦИАЛЬНЫЕ РЕГЛАМЕНТЫ КР):
+KNOWLEDGE BASE (KYRGYZSTAN REGULATIONS):
 {context_block}
 
-Также определи одну категорию запроса из списка:
+Also classify the user intent into one of:
 service_search, benefit_check, document_check, document_explain, institution_search, general_question
 
-Верни ответ СТРОГО в формате валидного JSON без лишнего текста:
+Return ONLY valid JSON without markdown fences:
 {{
-  "intent": "одна_из_категорий",
+  "intent": "one_category",
   "confidence": 0.95,
-  "answer": "твой структурированный ответ пользователю со ссылкой на закон и бланк из каталога",
-  "sources": ["название закона или портала из базы"]
+  "answer": "your structured, helpful response in the required language",
+  "sources": ["law or official portal name"]
 }}
 
-Вопрос пользователя: {message}
+User message: {message}
 """
 
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
@@ -114,7 +157,7 @@ service_search, benefit_check, document_check, document_explain, institution_sea
                     intent = "general_question"
 
                 return {
-                    "answer": data.get("answer", "Извините, не удалось сформировать ответ."),
+                    "answer": data.get("answer", "Could not generate response."),
                     "intent": intent,
                     "confidence": float(data.get("confidence", 0.9)),
                     "sources": data.get("sources", []),
@@ -137,29 +180,30 @@ async def analyze_document_file(
     prompt_text: str,
     city: str | None = None,
     district: str | None = None,
+    language: str = "ru",
 ) -> dict:
     if not settings.GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
 
+    lang_rule = get_language_rule(language)
+
     task_instruction = (
-        "Режим: ПРОВЕРКА ДОКУМЕНТА. Проверь читаемость и качество фото/скана, "
-        "укажи тип документа, проверь, заполнены ли обязательные поля, есть ли печати/подписи, "
-        "и перечисли возможные ошибки или недостающие детали для подачи в госорганы КР."
+        "Mode: DOCUMENT CHECK. Check image/scan readability and quality, identify the document type, "
+        "verify whether mandatory fields, stamps, and signatures are filled, and list any errors or missing details for Kyrgyzstan state bodies."
         if mode == "check"
-        else "Режим: ОБЪЯСНЕНИЕ ДОКУМЕНТА. Определи, что это за документ, "
-        "и объясни его суть, права, обязанности и дальнейшие шаги простыми словами для гражданина КР."
+        else "Mode: DOCUMENT EXPLANATION. Identify what this document is and explain its purpose, rights, obligations, and next steps in plain language for a citizen/resident in Kyrgyzstan."
     )
 
-    location_context = f"\nЛокация пользователя: {city or ''}, {district or ''}." if (city or district) else ""
+    location_context = f"\nUser location: {city or ''}, {district or ''}." if (city or district) else ""
 
     full_prompt = f"""
-Ты — KYZMAT AI, цифровой помощник по государственным услугам Кыргызской Республики.
-Отвечай на том же языке, на котором написан запрос пользователя (русский, кыргызский или английский).
+You are KYZMAT AI, a digital assistant for public services in the Kyrgyz Republic.
+{lang_rule}
 {task_instruction}
 {location_context}
-Важно: не сохраняй и не дублируй в ответе полный номер паспорта или банковские данные в целях безопасности, просто укажи, заполнено ли поле корректно.
+Security rule: do not repeat full passport numbers or sensitive personal IDs in the answer; simply state whether the field is filled properly.
 
-Запрос пользователя: {prompt_text}
+User request: {prompt_text}
 """
 
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
@@ -176,7 +220,7 @@ async def analyze_document_file(
                     config=types.GenerateContentConfig(temperature=0.1),
                 )
                 return {
-                    "answer": response.text or "Не удалось распознать документ. Попробуйте загрузить более четкое фото.",
+                    "answer": response.text or "Could not recognize the document. Please upload a clearer image.",
                     "intent": "document_check" if mode == "check" else "document_explain",
                     "confidence": 0.95,
                     "sources": [],

@@ -12,6 +12,7 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     city: str | None = None
     district: str | None = None
+    language: str = "ru"
     session_id: str | None = None
 
 @router.post("/")
@@ -21,6 +22,7 @@ async def chat(request: ChatRequest):
             message=request.message,
             city=request.city,
             district=request.district,
+            language=request.language,
         )
         result["session_id"] = request.session_id
         return result
@@ -37,6 +39,7 @@ async def chat_document(
     file: UploadFile = File(...),
     message: str = Form("Проверь этот документ"),
     mode: str = Form("check"),
+    language: str = Form("ru"),
     city: str | None = Form(None),
     district: str | None = Form(None),
     session_id: str | None = Form(None),
@@ -51,6 +54,7 @@ async def chat_document(
             prompt_text=message,
             city=city,
             district=district,
+            language=language,
         )
         result["session_id"] = session_id
         return result
