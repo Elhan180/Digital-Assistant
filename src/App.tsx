@@ -352,6 +352,64 @@ const [messages, setMessages] = useState<{ sender?: "user" | "bot"; text: string
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [activeTool, setActiveTool] = useState<"map" | "explain" | "check" | null>(null);
+  const institutionsList = [
+  {
+    id: "tson1",
+    cityKey: "Бишкек",
+    name: { ru: "ЦОН №1 (Октябрьский р-н)", kg: "КТБ №1 (Октябрь р-ну)", en: "Public Service Centre #1 (Oktyabr)" },
+    desc: { ru: "12 мкр, ул. Жетикашкаевой, 29 · Паспорта, прописка", kg: "12-кичи р-н, Жетикашкаева көч., 29 · Паспорт, каттоо", en: "12th microdistrict · Passports, registration" },
+    lat: 42.8258,
+    lon: 74.6186,
+    dist: "1.1 км",
+  },
+  {
+    id: "tson2",
+    cityKey: "Бишкек",
+    name: { ru: "ЦОН №2 (Свердловский р-н)", kg: "КТБ №2 (Свердлов р-ну)", en: "Public Service Centre #2 (Sverdlov)" },
+    desc: { ru: "ул. Чокана Валиханова, 2 · Паспорта, ЗАГС, справки", kg: "Ч. Валиханов көч., 2 · Паспорт, ЖААК, маалымкат", en: "2 Valikhanov St · Passports, civil registry" },
+    lat: 42.8617,
+    lon: 74.6645,
+    dist: "2.4 км",
+  },
+  {
+    id: "tson3",
+    cityKey: "Бишкек",
+    name: { ru: "ЦОН №3 (Ленинский р-н)", kg: "КТБ №3 (Ленин р-ну)", en: "Public Service Centre #3 (Lenin)" },
+    desc: { ru: "пр. Молодой Гвардии, 4 · ID-карты, ПИН, пособия", kg: "Жаш Гвардия пр., 4 · ID-карта, ПИН, жөлөкпул", en: "4 Molodaya Gvardiya Ave · ID cards, PIN" },
+    lat: 42.8712,
+    lon: 74.5764,
+    dist: "3.2 км",
+  },
+  {
+    id: "unaa",
+    cityKey: "Бишкек",
+    name: { ru: "ГАРТС и ВС («Унаа»)", kg: "Унаа жана айдоочулук курам («Унаа»)", en: "Vehicle & Driver Registry (Unaa)" },
+    desc: { ru: "ул. Чокана Валиханова, 2а · Регистрация авто и права", kg: "Ч. Валиханов көч., 2а · Унаа каттоо жана күбөлүк", en: "2a Valikhanov St · Vehicle & license registration" },
+    lat: 42.8604,
+    lon: 74.6658,
+    dist: "2.5 км",
+  },
+  {
+    id: "tax",
+    cityKey: "Бишкек",
+    name: { ru: "Налоговая служба (УГНС Октябрьский)", kg: "Салык кызматы (Октябрь р-ну)", en: "Tax Service (Oktyabr District)" },
+    desc: { ru: "ул. Ахунбаева, 92 · ИНН, справки о доходах", kg: "Ахунбаев көч., 92 · ИНН, киреше маалымкаты", en: "92 Akhunbaev St · Tax ID, income certificates" },
+    lat: 42.8435,
+    lon: 74.6092,
+    dist: "1.8 км",
+  },
+  {
+    id: "tson_osh",
+    cityKey: "Ош",
+    name: { ru: "ЦОН г. Ош", kg: "Ош шаарынын КТБсы", en: "Osh Public Service Centre" },
+    desc: { ru: "ул. Ленина, 318 · Паспорта, прописка, пособия", kg: "Ленин көч., 318 · Паспорт, каттоо, жөлөкпул", en: "318 Lenin St · Passports, registration, benefits" },
+    lat: 40.5283,
+    lon: 72.7985,
+    dist: "0.9 км",
+  },
+];
+const [selectedOffice, setSelectedOffice] = useState(institutionsList[0]);
+
   const [fileName, setFileName] = useState("");
   const [pendingAttachment, setPendingAttachment] = useState<{ file: File; name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
   const [analyzing, setAnalyzing] = useState<"thinking" | "document" | null>(null);
@@ -1072,25 +1130,44 @@ const selectQuick = async (value: string) => {
           <div className="modal-icon">{activeTool === "map" ? "⌖" : activeTool === "explain" ? "≡" : "✓"}</div>
           <h3>{activeTool === "map" ? f.mapTitle : activeTool === "explain" ? f.explainTitle : f.checkTitle}</h3>
           <p className="modal-description">{activeTool === "map" ? f.mapDescription : activeTool === "explain" ? f.explainDescription : f.checkDescription}</p>
-          {activeTool === "map" ? (
-            <>
-              <div className="map-preview">
-                <iframe
-                  title={f.mapTitle}
-                  src="https://www.openstreetmap.org/export/embed.html?bbox=74.535%2C42.848%2C74.625%2C42.902&layer=mapnik&marker=42.8746%2C74.5698"
-                  loading="lazy"
-                />
-                <a href="https://www.openstreetmap.org/?mlat=42.8746&mlon=74.5698#map=13/42.8746/74.5698" target="_blank" rel="noreferrer">
-                  OpenStreetMap ↗
-                </a>
-              </div>
-              <h4>{f.nearby}</h4>
-              <div className="office-list">
-                <button><span>ЦОН №1</span><small>{language === "en" ? "Passports, certificates, registration" : language === "kg" ? "Паспорт, маалымкат, каттоо" : "Паспорта, справки, регистрация"}</small><i>1.2 км</i></button>
-                <button><span>{language === "en" ? "Tax office" : language === "kg" ? "Салык кызматы" : "Налоговая служба"}</span><small>{language === "en" ? "Tax certificates and applications" : language === "kg" ? "Салык маалымкаттары жана арыздар" : "Налоговые справки и заявления"}</small><i>2.4 км</i></button>
-              </div>
-            </>
-          ) : (
+                  {activeTool === "map" ? (
+          <>
+            <div className="map-preview">
+              <iframe
+                title={f.mapTitle}
+                src={`https://openstreetmap.org{selectedOffice.lon - 0.015}%2C${selectedOffice.lat - 0.01}%2C${selectedOffice.lon + 0.015}%2C${selectedOffice.lat + 0.01}&layer=mapnik&marker=${selectedOffice.lat}%2C${selectedOffice.lon}`}
+                loading="lazy"
+              />
+              <a
+                href={`https://openstreetmap.org{selectedOffice.lat}&mlon=${selectedOffice.lon}#map=16/${selectedOffice.lat}/${selectedOffice.lon}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                OpenStreetMap ↗
+              </a>
+            </div>
+            <h4>{f.nearby} {city ? `(${city})` : ""}</h4>
+            <div className="office-list" style={{ maxHeight: "220px", overflowY: "auto" }}>
+              {institutionsList.map((office) => (
+                <button
+                  key={office.id}
+                  type="button"
+                  onClick={() => setSelectedOffice(office)}
+                  style={
+                    selectedOffice.id === office.id
+                      ? { borderColor: "#2563eb", background: "#eff6ff" }
+                      : undefined
+                  }
+                >
+                  <span>{office.name[language]}</span>
+                  <small>{office.desc[language]}</small>
+                  <i>{office.dist}</i>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+
             <label
               className={`drop-zone ${fileName ? "has-file" : ""}`}
               onDragOver={(event) => event.preventDefault()}
@@ -1186,6 +1263,44 @@ const selectQuick = async (value: string) => {
             {language === "en" ? "Phone" : language === "kg" ? "Телефон" : "Телефон"}
             <input type="tel" value={userPhone} onChange={(e) => setUserPhone(e.target.value)} />
           </label>
+          <label style={{ display: "block", marginTop: "10px" }}>
+  {t.city}
+  <select
+    value={city}
+    onChange={(e) => {
+      setCity(e.target.value);
+      setDistrict("");
+      if (e.target.value === "Ош" || e.target.value === "Osh") {
+        const oshOffice = institutionsList.find((o) => o.id === "tson_osh");
+        if (oshOffice) setSelectedOffice(oshOffice);
+      }
+    }}
+    style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid #d1d5db", marginTop: "4px" }}
+  >
+    <option value="">{t.chooseCity}</option>
+    {cities.map((item) => (
+      <option key={item} value={item}>{item}</option>
+    ))}
+  </select>
+</label>
+
+<label style={{ display: "block", marginTop: "10px" }}>
+  {t.district}
+  <select
+    value={district}
+    disabled={!city}
+    onChange={(e) => {
+      setDistrict(e.target.value);
+      if (e.target.value) setStarted(true);
+    }}
+    style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", border: "1px solid #d1d5db", marginTop: "4px" }}
+  >
+    <option value="">{t.chooseDistrict}</option>
+    {districts.map((item) => (
+      <option key={item} value={item}>{item}</option>
+    ))}
+  </select>
+</label>
 
           <div style={{ padding: "11px 13px", borderRadius: "10px", background: "#f4f8fc", border: "1px solid #e1ebf5", fontSize: "11px", color: "#556b80" }}>
             <strong>{language === "en" ? "Region:" : language === "kg" ? "Аймак:" : "Регион:"}</strong>{" "}
