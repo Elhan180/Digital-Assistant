@@ -1132,20 +1132,21 @@ const selectQuick = async (value: string) => {
           <p className="modal-description">{activeTool === "map" ? f.mapDescription : activeTool === "explain" ? f.explainDescription : f.checkDescription}</p>
                   {activeTool === "map" ? (
           <>
-                       <div className="map-preview">
-             <iframe
-               key={selectedOffice.id}
-               title={f.mapTitle}
-               src={`https://google.com{selectedOffice.lat},${selectedOffice.lon}&z=16&output=embed`}
-             />
-             <a
-               href={`https://google.com{selectedOffice.lat},${selectedOffice.lon}`}
-               target="_blank"
-               rel="noreferrer"
-             >
-               Google Maps ↗
-             </a>
-           </div>
+              <div className="map-preview">
+                <iframe
+                  key={selectedOffice.id}
+                  title={f.mapTitle}
+                  src={"https://google.com" + selectedOffice.lat + "," + selectedOffice.lon + "&z=16&output=embed"}
+                />
+                <a
+                  href={"https://google.com" + selectedOffice.lat + "," + selectedOffice.lon}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Google Maps ↗
+                </a>
+              </div>
+
 
             <h4>{f.nearby} {city ? `(${city})` : ""}</h4>
             <div className="office-list" style={{ maxHeight: "220px", overflowY: "auto" }}>
