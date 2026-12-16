@@ -353,7 +353,7 @@ const [messages, setMessages] = useState<{ sender?: "user" | "bot"; text: string
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [activeTool, setActiveTool] = useState<"map" | "explain" | "check" | null>(null);
   const [fileName, setFileName] = useState("");
-  const [pendingAttachment, setPendingAttachment] = useState<{ name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
+  const [pendingAttachment, setPendingAttachment] = useState<{ file: File; name: string; url: string; isImage: boolean; kind: "explain" | "check" } | null>(null);
   const [analyzing, setAnalyzing] = useState<"thinking" | "document" | null>(null);
     const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem("kyzmat_auth") === "true");
   const [userName, setUserName] = useState(() => localStorage.getItem("kyzmat_user") || "");
@@ -422,22 +422,42 @@ useEffect(() => {
     setMessages([]);
   };
 
-  const sendToBackend = async (textToSend: string, isDoc = false) => {
-  setAnalyzing(isDoc ? "document" : "thinking");
-
+  const sendToBackend = async (
+  textToSend: string,
+  attachment?: { file: File; kind: "explain" | "check" } | null,
+) => {
+  setAnalyzing(attachment ? "document" : "thinking");
   try {
-    const response = await fetch("http://localhost:8000/api/chat/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: textToSend,
-        city: city || null,
-        district: district || null,
-        session_id: "web-session",
-      }),
-    });
+    let response: Response;
+
+    if (attachment) {
+      const formData = new FormData();
+      formData.append("file", attachment.file);
+      formData.append("message", textToSend);
+      formData.append("mode", attachment.kind);
+      if (city) formData.append("city", city);
+      if (district) formData.append("district", district);
+      formData.append("session_id", "web-session");
+
+      response = await fetch("http://localhost:8000/api/chat/document", {
+        method: "POST",
+        body: formData,
+      });
+    } else {
+      response = await fetch("http://localhost:8000/api/chat/", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: textToSend,
+          city: city || null,
+          district: district || null,
+          session_id: "web-session",
+        }),
+      });
+    }
+
 
     if (!response.ok) {
       throw new Error(`HTTP error: ${response.status}`);
@@ -486,11 +506,12 @@ const submitMessage = async (event: FormEvent) => {
       isImage: pendingAttachment?.isImage,
     },
   ]);
-  const hasDoc = Boolean(pendingAttachment);
+  const attachmentToSend = pendingAttachment ? { file: pendingAttachment.file, kind: pendingAttachment.kind } : null;
 setInput("");
 setPendingAttachment(null);
 
-await sendToBackend(userText, hasDoc);
+await sendToBackend(userText, attachmentToSend);
+
 
 };
 
@@ -505,11 +526,13 @@ const selectQuick = async (value: string) => {
     const documentTool = activeTool;
     setFileName(file.name);
     setPendingAttachment({
-      name: file.name,
-      url: URL.createObjectURL(file),
-      isImage: file.type.startsWith("image/"),
-      kind: documentTool,
-    });
+  file,
+  name: file.name,
+  url: URL.createObjectURL(file),
+  isImage: file.type.startsWith("image/"),
+  kind: documentTool,
+});
+
     setInput(documentTool === "explain" ? f.promptExplain : f.promptCheck);
     setStarted(true);
     setAnalyzing(null);
