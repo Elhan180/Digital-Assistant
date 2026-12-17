@@ -1,75 +1,57 @@
-# React + TypeScript + Vite
+KYZMAT AI — Цифровой ИИ-помощник по государственным услугам Кыргызстана
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+KYZMAT AI — мультиязычный интеллектуальный ассистент (Кыргызча / Русский / English), который помогает гражданам и жителям Кыргызской Республики быстро получать пошаговые инструкции по госуслугам (ЦОН, «Түндүк», ГРС, МТСОМ, ГНС, ГАРТС «Унаа»), проверять и разбирать документы с помощью ИИ, скачивать готовые официальные бланки и находить ближайшие госучреждения.
 
-Currently, two official plugins are available:
+Ключевые возможности
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+• ИИ-консультант с защитой от выдумок (Hybrid Grounding / RAG-lite):
+	• Опирается на структурированную локальную базу регламентов КР (knowledge_base.json) с точными списками документов, тарифами в сомах, сроками и ссылками на законы КР.
+	• Для общих вопросов вне базы дает корректные справочные рекомендации со ссылкой на официальный портал portal.tunduk.kg и колл-центр 119.
+• Мультимодальный анализ и проверка документов (Gemini Vision):
+	• Загрузка фото/сканов или PDF документов в двух режимах: «Проверка документа» (контроль читаемости, заполненности полей, наличия печатей и подписей) и «Объяснение документа» (перевод юридического текста на понятный язык).
+• Генератор официальных бланков (Каталог документов):
+	• 15 готовых шаблонов заявлений (ID-карта, загранпаспорт, прописка, «Балага сүйүнчү», ИНН, договор купли-продажи авто и др.) с автозаполнением ФИО, адреса и телефона из профиля и печатью/сохранением в формате A4 PDF.
+• Персонализация, локация и мультиязычность (KG / RU / EN):
+	• Учет города и района пользователя (Бишкек, Ош и др.) с автоматическим переводом выбранной локации при переключении языка.
+	• Интерактивная карта госучреждений (ЦОНы по районам, ГАРТС «Унаа», Налоговая служба).
+• Регистрация и изоляция данных:
+	• Регистрация и вход через реляционную БД SQLite с хешированием паролей (SHA-256) и изолированной историей диалогов для каждого пользователя.
 
-## React Compiler
+Стек технологий
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+• Frontend: React, TypeScript, Vite, CSS (деплой на Vercel)
+• Backend: Python, FastAPI, Uvicorn (деплой на Render)
+• AI & Vision: Google Gemini API (gemini-3.5-flash-lite) + RAG-lite (knowledge_base.json)
+• Database: SQLite (kyzmat.db)
 
-## Expanding the ESLint configuration
+Структура проекта
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Show Code
+Download diagram SVG
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Локальный запуск
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+1. Запуск Backend (FastAPI)
 
-```
+bash
+cd backend
+pip install -r requirements.txt
+Use code with caution.
+Создайте файл backend/.env и добавьте ваш API-ключ:
+env
+GEMINI_API_KEY=ваш_ключ_google_ai_studio
+Use code with caution.
+Запустите сервер:
+bash
+uvicorn app.main:app --reload
+Use code with caution.
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+2. Запуск Frontend (React + Vite)
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+В новом терминале из корневой папки проекта:
+bash
+npm install
+npm run dev
+Use code with caution.
+После запуска приложение будет доступно по адресу http://localhost:5173.
